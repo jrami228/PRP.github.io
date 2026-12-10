@@ -140,7 +140,7 @@
                                        focus:ring-offset-2 focus:ring-offset-gray-900 transition duration-200 
                                        disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"> 
                         <div id="facid-copy-slot" class="flex items-center"></div>
-                        <span id="facid-search-label">Search FDEP Info Portal for Oculus Files</span>
+                        <span id="facid-search-label">Search Laserfiche (Facility Site ID)</span>
                         <div class="inline-flex items-center justify-center w-5 h-5 border border-white rounded-full text-[10px] font-serif italic cursor-help shrink-0"
                              title="The Information Portal (aka Nexus Portal) contains all publicly available files found in FDEP Oculus for the Subject Facility">i</div>
                     </button>
@@ -489,8 +489,24 @@
         // Base URLs
         const caseBaseURL = "https://ecmrer.miamidade.gov/document-search?page=1&limit=25&sortOrder=date_desc&searchTerm=&facilityName=&folio=&documentType=&startDate=&endDate=&houseNumber=&streetDirection=&streetName=&streetType=&zipCode=&description=&caseNumber=PLACEHOLDER";
         const ecmFolioBaseURL = "https://ecmrer.miamidade.gov/document-search?page=1&limit=100&sortOrder=date_desc&searchTerm=&facilityName=&caseNumber=&folio=@@@&documentType=&startDate=&endDate=&houseNumber=&streetDirection=&streetName=&streetType=&zipCode=&description=";
-        const facidBaseURL = "https://prodenv.dep.state.fl.us/DepNexus/public/electronic-documents/@/facility!search";
-        const ericBaseURL = "https://prodenv.dep.state.fl.us/DepNexus/public/electronic-documents/ERIC_@/facility!search";
+        // Laserfiche public search — Cleanup Remediation Public / Facility Site ID
+        function buildLaserficheURL(id) {
+          const shortId = String(id).replace(/\D/g, '');
+          const facid = shortId.length === 9 ? shortId.substring(2) : shortId;
+          const search = `{[Cleanup Remediation Public]:[Facility Site ID] = "${facid}"}`;
+          return `https://app.laserfiche.com/laserfiche/browse.aspx?customerId=300599409#?view=search&search=${encodeURIComponent(search)}`;
+        }
+        // ERIC IDs are always stored/searched as ERIC_### (digits only after the underscore)
+        function formatEricId(raw) {
+          const digits = String(raw || '').replace(/\D/g, '');
+          return digits ? `ERIC_${digits}` : '';
+        }
+        function buildLaserficheEricURL(raw) {
+          const ericId = formatEricId(raw);
+          if (!ericId) return '';
+          const search = `{[Cleanup Remediation Public]:[Facility Site ID] = "${ericId}"}`;
+          return `https://app.laserfiche.com/laserfiche/browse.aspx?customerId=300599409#?view=search&search=${encodeURIComponent(search)}`;
+        }
         const folioBaseURL = "https://www.miamidade.gov/Apps/PA/propertysearch/#/?folio=@";
         const addressBaseURL = "https://apps.miamidadepa.gov/PropertySearch/#/?address=@";
         const envBaseURL = "https://gisweb.miamidade.gov/environmentalconsiderations/?searchtype=address&paramvalue=@";
@@ -760,17 +776,17 @@
             const btn = document.createElement('button');
             if (isBrowserView) {
                 btn.className = GREEN_CHIP;
-                btn.textContent = `Info Portal: ${facid}`;
+                btn.textContent = `Laserfiche: ${facid}`;
             } else {
                 btn.className = GREEN_BTN + ' flex items-center gap-2';
                 btn.appendChild(makeCopyIcon(facid, 'Copy FACID'));
                 const lbl = document.createElement('span');
-                lbl.textContent = `Search FDEP Info Portal for Oculus Files (${facid})`;
+                lbl.textContent = `Search Laserfiche (Facility Site ID) (${facid})`;
                 btn.appendChild(lbl);
                 btn.appendChild(makeInfoIcon(NEXUS_INFO_TITLE));
             }
             btn.onclick = () => {
-                openInBrowser(facidBaseURL.replace('@', facid), 'infoportal', { facid, wgNums: findWGsByFacid(facid) });
+                window.open(buildLaserficheURL(facid), '_blank');
             };
             return [btn];
         };
@@ -1163,7 +1179,7 @@
             return [btn];
         };
 
-        // ---------- FDEP Info Portal: Document Search by FACID + Document Type ----------
+        // ---------- FDEP Laserfiche: Document Search by FACID + Document Type ----------
         // One half/half row (like the Google Maps/Earth pair): a document-type box with type-ahead
         // against the OCULUS taxonomy on the left, the search button on the right. Submits a hidden
         // POST that mirrors the Nexus "Document Search" form.
@@ -1201,40 +1217,15 @@
             return starts.concat(contains);
         };
 
+        // Laserfiche document-type search (Cleanup Remediation Public / Document Type)
+        function buildLaserficheDocTypeURL(docType) {
+          const dt = String(docType || '').trim().toUpperCase();
+          const search = `{[Cleanup Remediation Public]:[Document Type] = "${dt}"}`;
+          return `https://app.laserfiche.com/laserfiche/browse.aspx?customerId=300599409#?view=search&search=${encodeURIComponent(search)}`;
+        }
         const submitNexusDocSearch = (facid, docType) => {
-            const fields = {
-                'electronicDocument.documentType': docTypeForPost(docType),
-                'electronicDocument.dateFrom': '',
-                'electronicDocument.dateTo': '',
-                'electronicDocument.dateReceivedFrom': '',
-                'electronicDocument.dateReceivedTo': '',
-                'electronicDocument.subject': '',
-                'electronicDocument.facilityId': facid,
-                'electronicDocument.permitId': '',
-                'electronicDocument.facilityDistrict': '',
-                'electronicDocument.facilityCounty': '',
-                'electronicDocument.sortCriteria': '',
-                // Division boxes stay unchecked; Nexus reads the __checkbox_ twins to detect that.
-                '__checkbox_electronicDocument.airDivision': 'true',
-                '__checkbox_electronicDocument.waterDivision': 'true',
-                '__checkbox_electronicDocument.wasteDivision': 'true',
-                'newSearch': 'Yes'
-            };
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = nexusDocSearchURL;
-            form.target = '_blank';
-            form.acceptCharset = 'utf-8';
-            Object.entries(fields).forEach(([name, value]) => {
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = name;
-                input.value = value;
-                form.appendChild(input);
-            });
-            document.body.appendChild(form);
-            form.submit();
-            setTimeout(() => { if (form.parentNode) form.parentNode.removeChild(form); }, 2000);
+          // facid ignored — Laserfiche search is by Document Type only
+          window.open(buildLaserficheDocTypeURL(docType), '_blank');
         };
 
         // (i) badge listing the most common document-type searches; each entry is clickable and
@@ -1434,11 +1425,11 @@
             btn.type = 'button';
             if (isBrowserView) {
                 btn.className = 'flex-1 min-w-0 bg-green-600 hover:bg-green-700 text-white py-2 px-3 rounded-lg font-bold shadow-lg transition duration-200 text-xs whitespace-nowrap';
-                btn.textContent = 'Search Info Portal';
+                btn.textContent = 'Search Laserfiche';
             } else {
                 btn.className = 'flex-1 min-w-0 bg-green-600 hover:bg-green-700 text-white py-3 px-3 rounded-lg font-bold shadow-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-gray-900 transition duration-200 flex items-center justify-center gap-2';
                 const lbl = document.createElement('span');
-                lbl.textContent = 'Search Info Portal';
+                lbl.textContent = 'Search Laserfiche';
                 btn.appendChild(lbl);
                 btn.appendChild(makeDocTypeInfoIcon(input));
             }
@@ -1572,8 +1563,8 @@
             box.className = 'hidden mt-3 facid-entry warning-entry warning-box';
             const rowsHtml = grp.sites.map(s => {
                 const href = (s.db === 'ERIC')
-                    ? ericBaseURL.replace('@', s.id.replace(/\D/g, ''))
-                    : facidBaseURL.replace('@', s.id);
+                    ? buildLaserficheEricURL(s.id)
+                    : buildLaserficheURL(s.id);
                 return `<tr class="border-t border-gray-700">` +
                     `<td class="px-3 py-2 whitespace-nowrap align-top">${escapeHtml(s.id)}</td>` +
                     `<td class="px-3 py-2 align-top">${escapeHtml(s.name)}</td>` +
@@ -1776,12 +1767,12 @@
             setFolioEcm(facidFolioEcmContainer, null);
             facidNexusAddrContainer.innerHTML = '';
             facidNexusAddrContainer.classList.add('hidden');
-            facidSearchLabel.textContent = 'Search FDEP Info Portal for Oculus Files';
+            facidSearchLabel.textContent = 'Search Laserfiche (Facility Site ID)';
             setWarningIcons(facidWarningIcons, fdepSection, false, false);
             let id = facidInput.value.replace(/[^0-9]/g, '');
             if (id.length !== 7 && id.length !== 9) return;
             const facid = id.length === 9 ? id.substring(2) : id;
-            facidSearchLabel.textContent = `Search FDEP Info Portal for Oculus Files (${facid})`;
+            facidSearchLabel.textContent = `Search Laserfiche (Facility Site ID) (${facid})`;
             facidCopySlot.appendChild(makeCopyIcon(facid, 'Copy FACID'));
             buildNexusAddrButton(facid, false).forEach(n => facidNexusAddrContainer.appendChild(n));
             // Document-type search always sits directly below the by-address button.
@@ -1985,11 +1976,11 @@
         facidSearchButton.addEventListener('click', () => {
             let id = facidInput.value.replace(/[^0-9]/g, '');
             const facid = id.length === 9 ? id.substring(2) : id;
-            openInBrowser(facidBaseURL.replace('@', facid), 'infoportal', { facid, wgNums: findWGsByFacid(facid) });
+            window.open(buildLaserficheURL(facid), '_blank');
         });
 
         ericSearchButton.addEventListener('click', () => {
-            openInBrowser(ericBaseURL.replace('@', ericInput.value.replace(/\D/g, '')), 'none', {});
+            window.open(buildLaserficheEricURL(ericInput.value), '_blank');
         });
 
         folioSearchButton.addEventListener('click', () => {

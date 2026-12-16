@@ -1217,15 +1217,16 @@
             return starts.concat(contains);
         };
 
-        // Laserfiche document-type search (Cleanup Remediation Public / Document Type)
-        function buildLaserficheDocTypeURL(docType) {
-          const dt = String(docType || '').trim().toUpperCase();
-          const search = `{[Cleanup Remediation Public]:[Document Type] = "${dt}"}`;
+        // Laserfiche document-type search combined with Facility Site ID
+        function buildLaserficheDocTypeURL(facidRaw, docType) {
+          const shortId = String(facidRaw || '').replace(/\D/g, '');
+          const facid = shortId.length === 9 ? shortId.substring(2) : shortId;
+          const dt = String(docType || '').trim();
+          const search = `{[]:[Facility Site ID] = "${facid}"} & {[]:[Document Type] = "${dt}"}`;
           return `https://app.laserfiche.com/laserfiche/browse.aspx?customerId=300599409#?view=search&search=${encodeURIComponent(search)}`;
         }
         const submitNexusDocSearch = (facid, docType) => {
-          // facid ignored — Laserfiche search is by Document Type only
-          window.open(buildLaserficheDocTypeURL(docType), '_blank');
+          window.open(buildLaserficheDocTypeURL(facid, docType), '_blank');
         };
 
         // (i) badge listing the most common document-type searches; each entry is clickable and

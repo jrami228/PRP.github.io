@@ -493,8 +493,8 @@
         function buildLaserficheURL(id) {
           const shortId = String(id).replace(/\D/g, '');
           const facid = shortId.length === 9 ? shortId.substring(2) : shortId;
-          const search = `{[Cleanup Remediation Public]:[Facility Site ID] = "${facid}"}`;
-          return `https://app.laserfiche.com/laserfiche/browse.aspx?customerId=300599409#?view=search&search=${encodeURIComponent(search)}`;
+          const search = `{[]:[Facility Site ID] = "${facid}"}`;
+          return `https://app.laserfiche.com/laserfiche/browse.aspx?customerId=300599409#?view=search&search=${encodeURIComponent(search)}&listingMode=ranked`;
         }
         // ERIC IDs are always stored/searched as ERIC_### (digits only after the underscore)
         function formatEricId(raw) {
